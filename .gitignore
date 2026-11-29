@@ -2,6 +2,7 @@
 *
 !.gitignore
 !README.md
+!LICENSE
 !jianying-editor/
 !jianying-editor/**
 # 专用版（精简定稿后已上传）
