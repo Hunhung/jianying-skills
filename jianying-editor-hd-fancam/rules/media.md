@@ -55,7 +55,7 @@ audio 轨只有外挂 BGM，无对应视频的音频素材。
 
 ## 指定草稿根目录
 
-`JyProject(name, width, height, drafts_root=r"E:/JianyingPro Drafts", overwrite=False)`
+`JyProject(name, width, height, drafts_root=r"D:/JianyingPro Drafts", overwrite=False)`
 ——用户可能改过草稿位置，写错根目录剪映首页看不到。判定方法见 `rules/draft_storage.md`。
 
 ## BGM 实用要点

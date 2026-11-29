@@ -139,7 +139,7 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
       片段用默认 `ClipSettings(scale_x=1, scale_y=1, rotation=0)`，画布取显示比例即可满屏。
       规则 6 的「rotation=-90 + scale=16/9」只适用于**无元数据的纯横屏文件**。
     - **视频原声跟随视频片段**（`has_audio=1` + 片段 volume），不需要单独的 audio 素材。
-    - **草稿根目录可被用户改到任意盘**（本机现为 `E:/JianyingPro Drafts`）：
+    - **草稿根目录可被用户改到任意盘**（以剪映设置为准）：
       读 AppData 根的 `root_meta_info.json` → `all_draft_store`，按 `tm_draft_create` 最新的
       `draft_fold_path` 判定当前根，`JyProject(..., drafts_root=...)` 指定。
     - 悬空引用检查必须遍历 **materials 全部键**（videos/audios/effects/texts/placeholders/

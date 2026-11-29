@@ -43,7 +43,7 @@ Use this skill when the user wants to produce his fixed-format "高清直拍" vi
 1. 【🤖】导入 R7 4K60p 素材，画布设 9:16
 2. 【👤】识别歌词（剪映 AI 实时字幕，skill 调不动）
 3. 【👤】选出需要的片段（创意判断）
-4. 【👤】开美颜美体，预设 **zzm1**（实时特效，skill 调不动）
+4. 【👤】开美颜美体，选**使用者自己保存的预设**（实时特效，skill 调不动；不同人预设名不同，别照抄）
 5. 【👤 或 🤖】导出该片段、**隐藏字幕** ← 给 AE 的中间片；用户通常自己导
 
 **第二段 · AE（skill 完全不介入）**
@@ -89,7 +89,7 @@ skill **不会识别歌词**（全项目无 ASR/歌词识别能力），它只�
 
 ### ⚠️ SVIP 依赖（用户已开通剪映 SVIP）
 
-歌词识别、字幕导出、美颜美体预设 zzm1、声音分离、高清增强滤镜、ZY INNOCENT 字体等在剪映里可能需要会员权限——用户已开 SVIP，保持登录的是 SVIP 账号即可；若会员过期这些人工步骤会失效，skill 无法绕过，遇到权限提示以剪映实际界面为准。
+歌词识别、字幕导出、美颜美体预设（需自己保存）、声音分离、高清增强滤镜、ZY INNOCENT 字体等在剪映里可能需要会员权限；若会员过期这些人工步骤会失效，skill 无法绕过，遇到权限提示以剪映实际界面为准。
 
 ### 固定参数速查（实测 ID，直接用，不要猜）
 - 滤镜「高清增强」：`resource_id = 7426668776491453707`，80% → `value = 0.8`
@@ -100,7 +100,7 @@ skill **不会识别歌词**（全项目无 ASR/歌词识别能力），它只�
   `category_id = "1111"`、`category_name = "画面特效"`、`sub_type = 0`（数字不是字符串）、参数名 `effects_adjust_blur`
 - HuHu 文字蒙版：资源 `7434089085267874314`、字体 ZY Innocent `7256754220588601913`
 - 蒙版阴影资源 `7563934338723712295`，参数映射见 CRITICAL 0d
-- 代理目录 `D:\jianying 代理`（不是 E 盘），代理短边 720，开关在 `draft_agency_config.json` —— 见下方「剪映代理机制」
+- 代理目录以剪映设置为准（剪映 → 设置里可查），代理短边 720，开关在 `draft_agency_config.json` —— 见下方「剪映代理机制」
 - 字幕轨必须在 `tracks` 数组**末尾**（最上层）—— 见下方「轨道层级」
 
 ### 🎯 HuHu 文字蒙版已验证安全值（2026-11-29 v5 实测可随意拖动不报错）
@@ -150,7 +150,7 @@ data["tracks"] = [t for t in data["tracks"] if t.get("type") != "text"] + _texts
 短边固定 720（竖屏 720×1280，横屏 1280×720）
 同目录同名 .agency 是元数据 JSON
 ```
-代理目录由用户在剪映里设置，本机 = `D:\jianying 代理`（不是 E 盘，E 盘那个是空的旧目录）。
+代理目录由用户在剪映里设置（剪映 → 设置里可查，默认在用户目录下）。
 
 **② 草稿内容里没有任何代理字段**
 `draft_content.json` / `draft_meta_info.json` 全部搜不到 agency/proxy/converter。
@@ -204,7 +204,7 @@ md5(src)                     # 兜底副本，复制过去即可，不要重新�
 格式 `{"k": ["<hash>_720_1280.mp4", "<hash>_720_1280.agency", ...], "v": 2}`，
 按天一个文件，是清理代理时的引用计数。不登记也能命中，登记了不会被当孤儿清掉。
 
-**⑦ 依赖**：ffmpeg `E:\Program Files\ffmpeg\bin`（已在本机 PATH）。
+**⑦ 依赖**：`ffmpeg` / `ffprobe` 需在系统 PATH 中。
 21s / 1080p 素材转 720 短边约 3.3s / 4MB，`-crf 26 -preset veryfast`。
 
 ---
@@ -338,8 +338,8 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
       `if not self._explicit_res: self.script.width, self.script.height = mat.width, mat.height`。
       而 `_explicit_res = (width != 1920 or height != 1080)`。
       **想得到竖屏/非 1080p 画布，必须在 `JyProject(...)` 显式传入宽高**，否则 1920x1080 会被素材比例顶掉。
-    - **`add_media_safe` 依赖系统 `ffprobe`**（用于 `media_normalizer`）。**本机 2026-11-27 已补齐**
-      `E:\Program Files\ffmpeg\bin\ffprobe.exe`（9.1-essentials）。代码本身也做了安全跳过：探测失败返回 `{}`
+    - **`add_media_safe` 依赖系统 `ffprobe`**（用于 `media_normalizer`），需在 PATH 中（ffmpeg 9.x essentials 自带）。
+      代码本身也做了安全跳过：探测失败返回 `{}`
       而不是抛异常，所以就算 PATH 里没有也不会崩。
       注意 `media_normalizer` 的归一化输出是 **1920x1080@30**，对 4K60 素材属破坏性降质，不要误触发。
       **HEVC / 非 yuv420p 素材一定会触发转码**（R7 开 C-Log3 变 H.265 就会中招，竖屏会被压成横屏带黑边）。
@@ -392,7 +392,7 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
       片段用默认 `ClipSettings(scale_x=1, scale_y=1, rotation=0)`，画布取显示比例即可满屏。
       规则 6 的「rotation=-90 + scale=16/9」只适用于**无元数据的纯横屏文件**。
     - **视频原声跟随视频片段**（`has_audio=1` + 片段 volume），不需要单独的 audio 素材。
-    - **草稿根目录可被用户改到任意盘**（本机现为 `E:/JianyingPro Drafts`）：
+    - **草稿根目录可被用户改到任意盘**（以剪映设置为准）：
       读 AppData 根的 `root_meta_info.json` → `all_draft_store`，按 `tm_draft_create` 最新的
       `draft_fold_path` 判定当前根，`JyProject(..., drafts_root=...)` 指定。
     - 悬空引用检查必须遍历 **materials 全部键**（videos/audios/effects/texts/placeholders/

@@ -36,7 +36,7 @@ kind = '明文JSON' if head == b'{' else '编码/加密'
 
 ### 草稿根目录可能不是默认位置（2026-09-30 实测）
 
-用户可把草稿根目录改到任意盘（本机现为 `E:/JianyingPro Drafts`，AppData 旧根仍有 107 个历史草稿）。
+用户可把草稿根目录改到任意盘（以剪映设置为准；AppData 下还留着旧版本的历史草稿）。
 **判定当前根目录**：读 `<AppData草稿根>/root_meta_info.json`（明文）→
 `all_draft_store[].draft_fold_path`，取 `tm_draft_create` 最新的几条看其父目录；
 今天新建的草稿落在哪个根，脚本就该往哪个根写（`JyProject(..., drafts_root=...)` 支持指定）。
