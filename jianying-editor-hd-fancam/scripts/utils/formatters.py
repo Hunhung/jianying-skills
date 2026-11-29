@@ -1,11 +1,91 @@
 import difflib
 import functools
+import json
 import os
 import re
 import subprocess
 from typing import Dict, List, Optional, Union
 
 DRAFT_CONTENT_FILENAMES = ("draft_info.json", "draft_content.json")
+
+
+def _norm_root_key(path: str) -> str:
+    """把路径归一化成可比较的 key（大小写、斜杠方向、结尾斜杠都不敏感）。"""
+    return os.path.normpath(str(path)).replace("\\", "/").rstrip("/").lower()
+
+
+def _discover_roots(candidates: List[str]) -> Dict[str, tuple]:
+    """从剪映的全局草稿索引 `root_meta_info.json` 里发现所有草稿根目录。
+
+    为什么需要它：用户可以在剪映设置里把草稿根改到任意盘（比如 E 盘），
+    光靠平台常见路径（AppData）是找不到的，会误判成"草稿目录就是 AppData"。
+    索引里的 `all_draft_store[].draft_root_path` 记录了每个草稿属于哪个根，
+    配合 `tm_draft_modified`（微秒时间戳）就能判断哪个根是"正在用"的。
+
+    返回 {归一化key: (原始路径, 该根下最新草稿时间戳)}
+    """
+    found: Dict[str, tuple] = {}
+    for cand in candidates:
+        index_path = os.path.join(cand, "root_meta_info.json")
+        if not os.path.exists(index_path):
+            continue
+        try:
+            with open(index_path, "r", encoding="utf-8") as f:
+                index = json.load(f)
+        except Exception:
+            continue
+
+        for item in index.get("all_draft_store") or []:
+            if not isinstance(item, dict):
+                continue
+            root = (item.get("draft_root_path") or "").strip()
+            if not root:
+                folder = (item.get("draft_fold_path") or "").strip()
+                root = os.path.dirname(folder) if folder else ""
+            if not root:
+                continue
+
+            key = _norm_root_key(root)
+            ts = item.get("tm_draft_modified") or item.get("tm_draft_create") or 0
+            if not isinstance(ts, (int, float)):
+                ts = 0
+            prev = found.get(key)
+            if prev is None:
+                found[key] = (root.replace("\\", "/"), ts)
+            elif ts > prev[1]:
+                found[key] = (prev[0], ts)
+    return found
+
+
+def _pick_active_root(candidates: List[str], fallback: str) -> str:
+    """在多个可能存在的草稿根里，挑出"当前正在用"的那个。
+
+    判定依据：该根下最新一个草稿的修改时间。旧根即使还留着一堆历史草稿，
+    只要没有新草稿，就会输给正在用的根。
+    拿不到任何时间戳时，退回原来的"按候选顺序取第一个存在的"。
+    """
+    existing = [p for p in candidates if os.path.isdir(p)]
+    discovered = _discover_roots(candidates)
+
+    # 候选路径 + 索引里发现的根，合并去重（索引里发现的根可能不在候选列表里）
+    pool: Dict[str, str] = {}
+    for p in existing:
+        pool[_norm_root_key(p)] = p.replace("\\", "/")
+    for key, (root, _ts) in discovered.items():
+        if os.path.isdir(root):
+            pool.setdefault(key, root)
+
+    if not pool:
+        return candidates[0] if candidates else fallback
+
+    scored = [(discovered.get(key, ("", 0))[1], root) for key, root in pool.items()]
+    best_ts = max(ts for ts, _ in scored)
+    if best_ts <= 0:
+        # 索引里没有可用时间戳（全新机器 / 索引缺失），按原顺序
+        return existing[0] if existing else scored[0][1]
+
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    return scored[0][1]
 
 
 def find_draft_content_path(draft_path: str) -> Optional[str]:
@@ -119,10 +199,7 @@ def get_default_drafts_root() -> str:
             "com.lveditor.draft",
         )
 
-    for path in candidates:
-        if os.path.exists(path):
-            return path
-    return candidates[0] if candidates else fallback
+    return _pick_active_root(candidates, fallback)
 
 
 def get_all_drafts(root_path: str = None) -> List[Dict]:
