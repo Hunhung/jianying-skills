@@ -87,6 +87,7 @@ config.aspectRatio = 1
 | 代理目录 | 剪映设置里指定的目录 |
 | **开关** | **`draft_agency_config.json`** 的 `marterials[].use_converter` + 顶层 `use_converter` |
 | 素材引用 | 必须 `add_media_safe(..., stage=False)` 引用**原始路径**，复制进草稿会让 hash 对不上 |
+| 现成实现 | `scripts/jy_proxy.py`：`ensure_proxy(素材)` + `register_proxy_refs(素材)`，代理目录自动探测 |
 
 ⚠️ 草稿内容（`draft_content.json` / `draft_meta_info.json`）里**没有任何代理字段**。
 即使代理文件放对了，只要 `marterials` 为 `null` 或 `use_converter` 为 `false`，剪映也不会用。

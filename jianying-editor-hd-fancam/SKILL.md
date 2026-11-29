@@ -32,12 +32,13 @@ Use this skill when the user wants to produce his fixed-format "高清直拍" vi
 |---|---|---|---|
 | `jy_sidecar.py` | 侧车生成 + key_value 登记 | **已补（2026-11-29）** | `from jy_sidecar import write_sidecars`；4K 竖屏传 `resolution=2160`（短边） |
 | `jy_material_port.py` | 素材搬运 | **已补（2026-11-29）** | 直接 import 使用（`harvest_style_pool` 等） |
+| `jy_proxy.py` | 代理生成 / 引用登记 | **已补（2026-11-29）** | `from jy_proxy import ensure_proxy, register_proxy_refs`；可 CLI 单跑 |
 | `asset_search.py` | 素材搜索 | 不存在 | 直接查 `data/*.csv` |
 | `auto_exporter.py` | 无头自动导出 | 不存在 | 剪映 11.x 无 UIA 树，只能人工或模拟点击 |
 | `api_validator.py` | 接口校验 | 不存在 | 用 `scripts/draft_inspector.py` |
 | `beat_detect.py` | 卡点检测 | 不存在 | 未实现 |
 
-**主线缺口**：只剩 `auto_exporter.py`（批量导出的最后一步）——剪映 11.x 无 UIA 树，批量导出暂时只能人工或模拟点击；单条出片不受影响。`jy_sidecar.py` 已于 2026-11-29 补入本版 `scripts/`，滤镜不渲染的根因已可修。
+**主线缺口**：只剩 `auto_exporter.py`（批量导出的最后一步）——剪映 11.x 无 UIA 树，批量导出暂时只能人工或模拟点击；单条出片不受影响。`jy_sidecar.py` / `jy_proxy.py` 已于 2026-11-29 补入本版 `scripts/`，滤镜不渲染、代理不生效的根因均已可修。
 
 **第一段 · 剪映粗剪（产出给 AE 的中间片）**
 1. 【🤖】导入 R7 4K60p 素材，画布设 9:16
@@ -206,6 +207,22 @@ md5(src)                     # 兜底副本，复制过去即可，不要重新�
 
 **⑦ 依赖**：`ffmpeg` / `ffprobe` 需在系统 PATH 中。
 21s / 1080p 素材转 720 短边约 3.3s / 4MB，`-crf 26 -preset veryfast`。
+
+**⑧ 现成实现 —— 直接用，别自己重写**：`scripts/jy_proxy.py`
+
+```python
+from jy_proxy import ensure_proxy, register_proxy_refs, detect_proxy_dir
+
+proxy = ensure_proxy(media_path)        # 自动探测代理目录；已存在则跳过转码
+register_proxy_refs(media_path)         # 登记引用，避免被当孤儿清理
+# 写开关（和上面的代理配套，缺一不可）
+write_sidecars(draft_dir, data, proxy_sources=[media_path], proxy_resolution=720)
+```
+
+代理目录探测顺序：`JY_PROXY_DIR` 环境变量 → 候选目录里**最新有活动**的那个
+（剪映默认位置 `%LOCALAPPDATA%\JianyingPro\User Data\Cache\agencycache` + 各盘 `jianying 代理`）。
+⚠️ 不能按"谁先存在"选：剪映默认目录往往还留着很久以前的空壳，真正在用的那个才有新文件。
+命令行也可单独跑：`python scripts/jy_proxy.py <素材路径>`。
 
 ---
 
@@ -417,6 +434,7 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
 - scripts/jy_wrapper.py — 核心封装（JyProject）
 - scripts/jy_sidecar.py — 侧车生成 + key_value 登记（**滤镜能否渲染靠它**）
 - scripts/jy_material_port.py — 素材搬运 / 样式池采集
+- scripts/jy_proxy.py — 代理生成 / 引用登记 / 代理目录自动探测（CLI 可单跑）
 - scripts/draft_inspector.py — 草稿检查
 - scripts/core/、scripts/utils/、scripts/vendor/ — 底层依赖
 

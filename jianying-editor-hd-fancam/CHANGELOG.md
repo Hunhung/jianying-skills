@@ -28,6 +28,23 @@
 - **侧车与字段补齐**：`jy_sidecar.py` / `jy_material_port.py` 补入 `scripts/`；
   剪映保存时会补的字段（`enable_video_mask`、`uniform_scale`、`aspectRatio`、`hdr_settings`、
   `enable_color_*` 系列等）全部显式写死，减少「补字段」这个出错环节。
+- **新增 `scripts/jy_proxy.py`**：代理生成与引用登记的现成实现
+  （`ensure_proxy` / `register_proxy_refs` / `detect_proxy_dir`）。
+  代理目录按「目录新鲜度」探测，不写死盘符；可用 `JY_PROXY_DIR` 覆盖。
+- **可移植性修复（换电脑 / 他人使用）**：
+  - `core/mocking_ops.py` 里调节资源路径写死 `JianyingPro/5.9.0.11632/...`，
+    实测本机是 11.8，该路径从来不存在 → 改为扫各盘 `Program Files/JianyingPro/*/Resources/...`
+    自动探测，支持 `JY_JIANYING_RES_ROOT` 覆盖，找不到时 `path` 留空（剪映回落到内置资源）。
+  - `utils/formatters.py` Windows 兜底从 `C:\Users\Administrator\...` 改为 `os.path.expanduser("~")`；
+    并修掉 `fallback` 只在 Windows 分支定义、macOS 候选为空时会抛 `NameError` 的隐患。
+  - `cloud_manager.py` / `examples/robust_auto_export.py` 删掉本机专属路径，改用环境变量拼接。
+  - 文档里所有 `C:\Users\<用户名>`、`E:\Program Files\...` 等示例改为 `%LOCALAPPDATA%` / PATH 表述。
+- **草稿根目录判定修复**：原来「按候选顺序取第一个存在的」，换过盘的机器会永远命中
+  AppData 旧根（本机旧根还剩 105 个历史草稿），且候选列表里根本没有自定义盘。
+  改为读剪映全局索引 `root_meta_info.json` 的 `all_draft_store[].draft_root_path` +
+  `tm_draft_modified`，按「该根下最新草稿时间」判定当前根，并能发现索引里的自定义根。
+  ⚠️ 顶层 `root_path` 字段不可信，它只是索引文件所在位置，不是当前根。
+- **隐私清理**：删除个人美颜预设名、本机盘符路径、本机代理目录等痕迹。
 - **许可**：原创部分改为 CC BY 4.0（要求署名），并明确禁止直接沿用作者的「HuHu」水印文字，
   详见根目录 `LICENSE-ADDITIONAL.md`。
 

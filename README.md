@@ -21,6 +21,9 @@
 | `jianying-editor` | 已上传 | 通用版：旅游素材混剪、一次性剪辑、多素材整合 |
 | `jianying-editor-hd-fancam` | 已上传 | 高清直拍专用版：固定规格、4K 竖屏流程 |
 
+版本 `1.7.0-local.20261129` · 变更记录 [CHANGELOG](jianying-editor-hd-fancam/CHANGELOG.md) ·
+许可 [LICENSE-ADDITIONAL](LICENSE-ADDITIONAL.md)（原创部分 CC BY 4.0）+ [NOTICE](NOTICE.md)（上游 MIT）
+
 ## 高清直拍专用版（jianying-editor-hd-fancam）
 
 演唱会 / 饭拍固定栏目用，输出 4K 竖屏成片：
@@ -56,6 +59,7 @@
 | 脚本 | 解决什么 |
 |---|---|
 | `scripts/jy_sidecar.py` | 补齐侧车文件 + `key_value.json` 资源登记，**「滤镜轨为空」就是这里没登记**；4K 竖屏调 `write_sidecars(..., resolution=2160)`；传 `proxy_sources=[素材]` 自动打开剪映代理开关 |
+| `scripts/jy_proxy.py` | 生成/复用剪映代理（720 短边）+ 引用登记，代理目录自动探测（`ensure_proxy` / `register_proxy_refs`） |
 | `scripts/jy_material_port.py` | 素材字段补齐（防抖 `stable`、`matting`、`extra_type_option`），并校验零悬空 |
 
 CSV 素材库来自原版，不含本机私人路径。上游 LICENSE 与致谢保留。
