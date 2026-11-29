@@ -30,14 +30,14 @@ Use this skill when the user wants to produce his fixed-format "高清直拍" vi
 
 | 脚本 | 文档声称的作用 | 现状 | 现在该用什么 |
 |---|---|---|---|
-| `jy_sidecar.py` | 侧车生成 + key_value 登记 | 不存在 | 未实现，需按 `rules/draft_storage.md` 手写 |
-| `jy_material_port.py` | 素材搬运 | 不存在 | 用 `core/media_ops.py` 的 `add_media_safe` |
+| `jy_sidecar.py` | 侧车生成 + key_value 登记 | **已补（2026-11-29）** | `from jy_sidecar import write_sidecars`；4K 竖屏传 `resolution=2160`（短边） |
+| `jy_material_port.py` | 素材搬运 | **已补（2026-11-29）** | 直接 import 使用（`harvest_style_pool` 等） |
 | `asset_search.py` | 素材搜索 | 不存在 | 直接查 `data/*.csv` |
 | `auto_exporter.py` | 无头自动导出 | 不存在 | 剪映 11.x 无 UIA 树，只能人工或模拟点击 |
 | `api_validator.py` | 接口校验 | 不存在 | 用 `scripts/draft_inspector.py` |
 | `beat_detect.py` | 卡点检测 | 不存在 | 未实现 |
 
-**主线缺口**：`jy_sidecar.py`（滤镜不渲染的根因就在这）和 `auto_exporter.py`（批量导出的最后一步）是 L3/L4 的必需件，做批量前必须先补这两个。
+**主线缺口**：只剩 `auto_exporter.py`（批量导出的最后一步）——剪映 11.x 无 UIA 树，批量导出暂时只能人工或模拟点击；单条出片不受影响。`jy_sidecar.py` 已于 2026-11-29 补入本版 `scripts/`，滤镜不渲染的根因已可修。
 
 **第一段 · 剪映粗剪（产出给 AE 的中间片）**
 1. 【🤖】导入 R7 4K60p 素材，画布设 9:16
@@ -255,6 +255,8 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
 ## 保留的脚本
 
 - scripts/jy_wrapper.py — 核心封装（JyProject）
+- scripts/jy_sidecar.py — 侧车生成 + key_value 登记（**滤镜能否渲染靠它**）
+- scripts/jy_material_port.py — 素材搬运 / 样式池采集
 - scripts/draft_inspector.py — 草稿检查
 - scripts/core/、scripts/utils/、scripts/vendor/ — 底层依赖
 
