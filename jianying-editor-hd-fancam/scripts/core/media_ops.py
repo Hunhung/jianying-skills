@@ -23,8 +23,14 @@ class MediaOpsMixin:
         duration: Union[str, int] = None,
         track_name: str = None,
         source_start: Union[str, int] = 0,
+        normalize: bool = True,
         **kwargs,
     ):
+        """normalize=False 可跳过「归一化转码」。
+
+        ⚠️ 归一化会把视频压成 1920x1080@30 横屏加黑边，对 4K 竖屏 / HEVC 素材是破坏性的，
+        高清直拍流程必须传 normalize=False（HEVC、非 yuv420p 素材会触发转码）。
+        """
         if not os.path.exists(media_path):
             print(f"❌ Media Missing: {media_path}")
             return None
@@ -38,7 +44,7 @@ class MediaOpsMixin:
                 return None
             media_path = normalized_path
             ext = ".mp4"
-        elif ext in [".mp4", ".mov", ".m4v"]:
+        elif ext in [".mp4", ".mov", ".m4v"] and normalize:
             normalized_path = normalize_video_for_jianying(media_path)
             if normalized_path:
                 media_path = normalized_path

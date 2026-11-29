@@ -137,16 +137,28 @@ def normalize_materials(content, pool, verbose=True):
 
 
 def find_local_effect_path(resource_id, name=None):
-    """在本机 Cache 里找该资源已落地的文件路径。找不到返回 None。"""
+    """在本机 Cache 里找该资源已落地的文件路径。找不到返回 None。
+
+    注意：artistEffect 下的资源是**目录**（含 algorithmConfig.json / AmazingFeature 等），
+    不是单个文件；同级的 `*_modity_time.txt` 只是时间戳，绝不能当成资源 path。
+    """
     base = os.path.join(os.path.expanduser("~"), "AppData", "Local",
                         "JianyingPro", "User Data", "Cache")
     for sub in ("artistEffect", "effect", "filter", "beauty"):
         d = os.path.join(base, sub, resource_id)
-        if os.path.isdir(d):
-            for f in sorted(os.listdir(d)):
-                fp = os.path.join(d, f)
-                if os.path.isfile(fp) and os.path.getsize(fp) > 0:
-                    return fp.replace("\\", "/")
+        if not os.path.isdir(d):
+            continue
+        # ① 优先：资源包目录（目录名不是 _modity_time.txt）
+        for f in sorted(os.listdir(d)):
+            fp = os.path.join(d, f)
+            if os.path.isdir(fp):
+                return fp.replace("\\", "/")
+        # ② 兜底：单文件资源，排除时间戳 txt
+        for f in sorted(os.listdir(d)):
+            fp = os.path.join(d, f)
+            if (os.path.isfile(fp) and os.path.getsize(fp) > 0
+                    and not f.endswith("_modity_time.txt")):
+                return fp.replace("\\", "/")
     return None
 
 

@@ -184,6 +184,8 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
       `E:\Program Files\ffmpeg\bin\ffprobe.exe`（9.1-essentials）。代码本身也做了安全跳过：探测失败返回 `{}`
       而不是抛异常，所以就算 PATH 里没有也不会崩。
       注意 `media_normalizer` 的归一化输出是 **1920x1080@30**，对 4K60 素材属破坏性降质，不要误触发。
+      **HEVC / 非 yuv420p 素材一定会触发转码**（R7 开 C-Log3 变 H.265 就会中招，竖屏会被压成横屏带黑边）。
+      → 高清直拍一律传 `add_media_safe(..., normalize=False)`（2026-11-29 已加此开关，实测生效）。
     - **裁剪与 scale 的关系未经验证**：`crop` 是 0~1 归一化、以素材左上角为原点的四角坐标。
       它是否会让 contain 盒子随裁剪比例变化，**本机无样本可查**（758 个真实片段中 0 个带裁剪）。
       因此**不要假定"裁成 9:16 就会自动满屏，无需设 scale"**——若该假定不成立，
