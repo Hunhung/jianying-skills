@@ -60,7 +60,7 @@ Use this skill when the user wants to produce his fixed-format "高清直拍" vi
 12. 字幕（⚠️ 有前置依赖，见下方专节）：
     - 【👤/🤖】**先要有歌词内容**——skill 不会识别歌词，必须在剪映用【歌词识别】拿到文本，导出 SRT 交给 skill `import_srt`
     - 【🤖】套样式：放**左上、留安全边距（不贴边）**；动画「渐显」入场 +「渐隐」出场；**阴影** 黑色 / 不透明度 40 / 模糊度 4 / 距离 2 / 角度 -45
-    - 【👤】**竖排**：**已定稿（2026-11-27 用户确认）**——底层 `add_text_simple` 没有竖排方向参数，竖排一律在剪映手动改，skill 不尝试写、也不要假装能写
+    - 【🤖】**竖排**：**2026-11-29 实测可自动**——`TextStyle(vertical=True)` 落成素材字段 `typesetting: 1`，不需要人工改（此前「底层无竖排参数」的结论作废，那是没翻 `TextStyle.__init__`）
 13. 【👤 + 🤖】音频：声音分离（剪映 AI）人工做；音量 人声 **+3.0** / 背景音乐 **-1.0** 由 skill 写
 14. 【🤖】复制视频轨，紧贴原轨上方 → 创建复合片段 → 特效【模糊 20】
 15. 【🤖】文字蒙版：文字 **HuHu**，字体 **ZY INNOCENT**，不加粗 / 无下划线 / 斜体，字号 **23**，位置 **x 0 / y -2534**；蒙版阴影 不透明度 **40** / 模糊度 **3** / 距离 **1** / 角度 **-45**（⚠️ 与第 12 步字幕阴影是两套不同参数，别混）
@@ -73,7 +73,9 @@ skill **不会识别歌词**（全项目无 ASR/歌词识别能力），它只�
 1. 【👤】在剪映第一段用【歌词识别】拿到歌词 → 导出 SRT 文件
 2. 【🤖】skill 用 `project.script.import_srt(path, track_name="Subtitles")` 把 SRT 导进草稿 → 再加渐显/渐隐动画、阴影、位置
    - ⚠️ **2026-11-27 修正**：`import_srt` 只定义在 `pyJianYingDraft.ScriptFile` 上，`JyProject` 和四个 Mixin 都没有转发。写成 `project.import_srt(...)` 会抛 `AttributeError`，必须走 `project.script.import_srt(...)`
-3. 【👤】竖排在剪映手动改（代码层不支持，已确认，不要尝试）
+3. 【🤖】竖排：`TextStyle(vertical=True)` 自动写（2026-11-29 实测 `typesetting=1` 生效，不用人工改）
+   - 动画：`anim_in="渐显"` / `anim_out="渐隐"` 会落到 `materials.material_animations`（sticker_animation），segment 的 `animations` 字段是 null 属正常
+   - 阴影：`TextShadow(alpha=0.4, color=(0,0,0), diffuse=4, distance=2, angle=-45)`；底层会把 `diffuse` 除以 600 再写，属剪映映射，不要自己除
 
 ⚠️ 时间轴对齐：第一段识别的歌词时间戳基于**原始片段**，AE 稳定后视频时长通常不变，SRT 可直接用；若 AE 改了时长需重新对齐。
 
