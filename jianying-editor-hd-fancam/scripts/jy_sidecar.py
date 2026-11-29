@@ -361,8 +361,16 @@ def apply_stabilize(content, level=3):
 # 一条龙：写侧车
 # ---------------------------------------------------------------------------
 
-def write_sidecars(draft_dir, content, registrations=None, resolution=1080):
-    """把一套侧车文件写全，让新草稿具备与真实草稿一致的文件面。"""
+def write_sidecars(draft_dir, content, registrations=None, resolution=1080,
+                   proxy_sources=None, proxy_resolution=None):
+    """把一套侧车文件写全，让新草稿具备与真实草稿一致的文件面。
+
+    proxy_sources: 素材绝对路径列表。传了就等于给这些素材打开剪映代理开关。
+        实测（2026-11-29）：草稿内容里**没有**代理字段，剪映只看
+        draft_agency_config.json 的 marterials[].use_converter。
+        marterials 为 None / use_converter=False 时，代理文件放对了也不会用。
+    proxy_resolution: 代理短边（720 为默认，需与代理文件名里的尺寸一致）。
+    """
     os.makedirs(draft_dir, exist_ok=True)
     log = []
 
@@ -383,6 +391,14 @@ def write_sidecars(draft_dir, content, registrations=None, resolution=1080):
     p = os.path.join(draft_dir, "draft_agency_config.json")
     cfg = json.loads(json.dumps(AGENCY_CONFIG))
     cfg["video_resolution"] = resolution
+    if proxy_sources:
+        cfg["video_resolution"] = proxy_resolution or resolution
+        cfg["marterials"] = [
+            {"cancel_in_global_mode": False, "is_manual_disable": False,
+             "source_path": str(s).replace("\\", "/"), "use_converter": True}
+            for s in proxy_sources
+        ]
+        cfg["use_converter"] = True
     _w(p, cfg)
     log.append("draft_agency_config.json")
 

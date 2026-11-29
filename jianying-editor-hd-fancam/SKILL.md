@@ -96,8 +96,108 @@ skill **不会识别歌词**（全项目无 ASR/歌词识别能力），它只�
 - 调节（锐化等）：挂在 `type="mixed"` 轨，10 参数共用 `resource_id = 7416258989467374091`
 - 顺序陷阱：`materials.effects` 是共享键，**先写调节、后写滤镜**，否则滤镜轨空
 - 字幕字体「阳煦体」`font_resource_id = 7290457267030200869`：主字幕改竖排 + 阴影，此 ID 仅作备用；蒙版文字用 ZY INNOCENT
+- 「模糊」画面特效：`resource_id = 7399495140399746304`，path 走 `Cache/effect/7399495140399746304/abb0b0e8472b73a42e796086c708d216`，
+  `category_id = "1111"`、`category_name = "画面特效"`、`sub_type = 0`（数字不是字符串）、参数名 `effects_adjust_blur`
+- HuHu 文字蒙版：资源 `7434089085267874314`、字体 ZY Innocent `7256754220588601913`
+- 蒙版阴影资源 `7563934338723712295`，参数映射见 CRITICAL 0d
+- 代理目录 `D:\jianying 代理`（不是 E 盘），代理短边 720，开关在 `draft_agency_config.json` —— 见下方「剪映代理机制」
+- 字幕轨必须在 `tracks` 数组**末尾**（最上层）—— 见下方「轨道层级」
+
+### 🎯 HuHu 文字蒙版已验证安全值（2026-11-29 v5 实测可随意拖动不报错）
+```python
+font_size = 27.6
+scale     = 98.46416998416076        # = font_size × 3.5675
+config.width  = 0.167473736626131    # w / font_size = 0.006068
+config.height = 0.041020732907667    # h / font_size = 0.001486
+config.centerX = 0.0
+config.centerY = -0.66
+config.aspectRatio = 1
+```
+**改蒙版大小必须 font_size / scale / config.width / config.height 同倍缩放**，
+只改 config 会触发 CRITICAL 0c 的崩溃。默认用户要「大一点」时，先按整组 ×N 处理。
 
 用户说「再调整直拍规格」时，只改本节，不要动下面的 CRITICAL 实测规则。
+
+### 📺 轨道层级：字幕必须在最上层（2026-11-29 用户明确要求）
+
+`draft["tracks"]` **数组是从下往上排的**（index 0 = 最底层，末尾 = 最上层）。
+字幕轨要压在所有东西上面，就必须放到数组**末尾**：
+
+```python
+_texts = [t for t in data["tracks"] if t.get("type") == "text"]
+data["tracks"] = [t for t in data["tracks"] if t.get("type") != "text"] + _texts
+```
+
+目标顺序（下→上）：`video(主轨) → video(复合片段) → filter → mixed → text`
+同理，复合片段轨要压在主轨上面 → 插在主轨**后面**（`index(src_track) + 1`），
+插前面会被原视频整条盖住（v3 的 bug）。
+
+### 🎞 剪映代理（Proxy）机制 —— 让 4K 草稿拖动不卡（2026-11-29 逆向完成）
+
+**为什么必须做**：4K 竖屏原片直接进时间线，用户自己拖位置/调蒙版会卡到没法干活。
+
+**① 命名规则（唯一入口）**
+```
+文件名 = md5(素材绝对路径, 正斜杠, UTF-8) + "_<宽>_<高>.mp4"
+短边固定 720（竖屏 720×1280，横屏 1280×720）
+同目录同名 .agency 是元数据 JSON
+```
+代理目录由用户在剪映里设置，本机 = `D:\jianying 代理`（不是 E 盘，E 盘那个是空的旧目录）。
+
+**② 草稿内容里没有任何代理字段**
+`draft_content.json` / `draft_meta_info.json` 全部搜不到 agency/proxy/converter。
+唯一开关是 **`draft_agency_config.json`**：
+```json
+{
+  "is_auto_agency_enabled": false,
+  "is_auto_agency_popup": false,
+  "is_single_agency_mode": false,
+  "marterials": [
+    {"cancel_in_global_mode": false, "is_manual_disable": false,
+     "source_path": "E:/.../素材.mov", "use_converter": true}
+  ],
+  "use_converter": true,
+  "video_resolution": 720
+}
+```
+- `marterials: null` 或 `use_converter: false` → **代理文件放对了也不会用**
+- `source_path` 用正斜杠；`video_resolution` = 代理短边
+- 现成写法：`write_sidecars(..., proxy_sources=[media], proxy_resolution=720)`
+  （`jy_sidecar.py` 已支持，别自己手拼 JSON）
+
+**③ 素材必须引用原始路径，不能 stage 进草稿**
+`pyJianYingDraft` 的 `_stage_local_asset` 会把素材复制进草稿 `materials/`，
+`path` 变了 → md5 对不上 → 代理必然失效。所以导入要 `stage=False`：
+```python
+p.add_media_safe(media, start_time="0s", normalize=False, stage=False)
+```
+代价：原片被移动/删除后草稿失效（用户自己挪素材前要提醒）。
+
+**④ 斜杠方向歧义 —— 两套 hash 各放一份**
+草稿里存的是反斜杠原样，剪映内部按正斜杠规范化算 hash，两边都可能是它要的：
+```python
+md5(src.replace("\\", "/"))  # 本机实测命中这个
+md5(src)                     # 兜底副本，复制过去即可，不要重新转码
+```
+
+**⑤ `.agency` 元数据**
+```json
+{"data": {"converter_height": 1280, "converter_width": 720,
+          "source_path": "E:/.../素材.mov", "target_path": "<hash>_720_1280.mp4"},
+ "source_modifyTime": <epoch秒>, "source_size": <字节>,
+ "target_modifyTime": <epoch秒>, "target_size": <字节>,
+ "verify": "<32位hex>"}
+```
+`verify` 的真实算法**未破解**（试过 mp4 全文/首尾分块 md5、字段各种拼接，全不命中），
+写一个自洽的 32 位 hex 即可，实测不影响命中。
+
+**⑥ 引用登记（可选但建议）**
+`<代理目录>/.agency_index/draft_proxy_refs/draft_proxy_refs_<YYYYMMDD>.json`
+格式 `{"k": ["<hash>_720_1280.mp4", "<hash>_720_1280.agency", ...], "v": 2}`，
+按天一个文件，是清理代理时的引用计数。不登记也能命中，登记了不会被当孤儿清掉。
+
+**⑦ 依赖**：ffmpeg `E:\Program Files\ffmpeg\bin`（已在本机 PATH）。
+21s / 1080p 素材转 720 短边约 3.3s / 4MB，`-crf 26 -preset veryfast`。
 
 ---
 
@@ -146,6 +246,54 @@ For generic editing requests, always follow the "Quick Edit Runtime Template" an
     - **`materials.effects` 被调节参数和滤镜素材共用** → 后写覆盖先写。
       顺序必须是**先调节、后滤镜**，否则 `material_id` 悬空、滤镜轨空。
     - 工具实现：用户项目 `scripts/jy_material_port.py`。
+
+0d. **🚨🚨 文字蒙版：包围盒 / 字号 / scale 三者必须同倍，否则剪映一拖就崩**
+    - **症状**：拖动「蒙版 → 文字」的控制点 → 弹「保存草稿失败」→ 蒙版消失；
+      草稿里 `common_mask[].text_config.content` 被**清空成 `""`**，字形轮廓为空、
+      四个控制点叠成一个点；一旦触发，该草稿再切任何蒙版都持续报错（状态已污染）。
+    - **根因**：`config.width/height`（归一化包围盒）与 `text_config.font_size`、`scale`
+      比例不自洽。剪映拖动时按包围盒反算字形几何，算不出来就把 content 清掉。
+      **只有「文字」蒙版会中招** —— 矩形/圆形/线性不需要字形轮廓，永远正常。
+      这跟权限、磁盘空间、文件系统、字体文件、字体缓存、GPU/D3D11、杀毒软件**全无关**
+      （用户 2026-11-20 排查一整天全部排除，2026-11-29 确认是参数比例问题）。
+    - **已验证安全值**见上文「HuHu 文字蒙版已验证安全值」。判定式：
+      `config.w/font_size ≈ 0.006068`、`config.h/font_size ≈ 0.001486`、`scale/font_size ≈ 3.5675`。
+      三者任一偏离就是隐患。
+    - **改尺寸的唯一正确姿势**：font_size、scale、config.width、config.height **同时乘 N**。
+      只放大 config（"框大一点、字不变"）**必崩** —— 这是 2026-11-29 踩过的坑。
+    - `config` 必须带 `aspectRatio: 1`、`expansion`、`feather`、`roundCorner`、`rotation`、`invert`。
+    - `text_config` 必须带 `bold_width`、`align_type`、`char_spacing`、`line_gap`、`has_underline`
+      （不加粗 → `bold_width: 0`；无下划线 → `has_underline: false`）。
+    - 挂蒙版的段必须 `enable_video_mask: true` + `enable_mask_shadow: true`。
+    - **救援已污染的草稿**：`draft_content.json`（加密）里 content 已空 → 删掉
+      `draft_content.json`、`template-2.tmp`、`template.json`、`Timelines/*/draft_content.json`，
+      剪映会回退读明文 `draft_info.json`。会丢掉打开后所有未落盘的修改。
+
+0e. **复合片段（组合片段）结构：内嵌子时间线 + 段引用 draft id**
+    - `materials.drafts[]` 每一项 = `{id, type:"combination", combination_type:"none",
+      draft_file_path:"subdraft/draft_content.json", draft_config_path:"subdraft/sub_draft_config.json",
+      draft_cover_path:"subdraft/draft_cover.jpg", combination_id, draft:{完整子时间线}}`。
+      子时间线**完全内嵌**在 `draft` 字段，磁盘上**不需要** `subdraft/` 目录。
+    - 子时间线自带 `canvas_config` / `duration` / `fps` / `tracks` / `materials`，结构与主草稿一致。
+    - 主时间线引用：`segment.extra_material_refs[0] = drafts[].id`，
+      该段 `material_id` 指向 `materials.videos` 里一条 `extra_type_option: 2`、
+      `material_name: "复合片段N"`、`width/height` 与子画布一致、`has_audio: false` 的素材。
+    - **🚨 层级：剪映 `tracks` 数组是「从下往上」排的**（实证：video → effect → text → filter
+      的 `render_index` 递增）。复合片段轨必须插在主轨**之后**（`index(src)+1`），
+      `render_index` 主轨 0 / 上层 1。插到主轨前面 = 插到下面 = 被原视频整条盖住，看起来"特效没生效"。
+    - 子时间线内视频段 `volume: 0`、素材 `has_audio: false`，避免上层重复出声。
+    - 子时间线内的画面特效：`video_effects[]` + `effect` 轨，段 `track_attribute: 2`、
+      `render_index: 11000`。资源 ID 见「固定参数速查」。
+    - **字幕轨同理**：要压在最上面就放到 `tracks` 数组末尾。目标顺序（下→上）：
+      `video(主轨) → video(复合片段) → filter → mixed → text`。
+
+0f. **剪映代理（Proxy）：草稿内容里没字段，开关只在 `draft_agency_config.json`**
+    - 文件名 = `md5(素材绝对路径, 正斜杠) + "_<宽>_<高>.mp4"`，短边 720，同名 `.agency` 元数据。
+    - `marterials[].use_converter = true` + 顶层 `use_converter = true` 才会用；为 `null`/`false`
+      时代理文件放对了也白放（v7 就栽在这）。
+    - 素材必须 `add_media_safe(..., stage=False)` 引用原始路径，否则 md5 对不上。
+    - 完整细节（含 `.agency` 格式、斜杠歧义、引用登记、`verify` 未破解）见上方
+      「🎞 剪映代理（Proxy）机制」小节。现成写法：`write_sidecars(..., proxy_sources=[media])`。
 
 1.  **脚本位置**：**禁止在 Skill 内部目录创建剪辑脚本**。所有的剪辑逻辑实现代码（`.py` 脚本）必须存放在用户当前项目的**根目录**（或子目录，如 `scripts/`），以保持 Skill 库的纯净和可移植性。
 2.  **版本与架构**：

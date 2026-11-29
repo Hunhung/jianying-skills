@@ -24,12 +24,18 @@ class MediaOpsMixin:
         track_name: str = None,
         source_start: Union[str, int] = 0,
         normalize: bool = True,
+        stage: bool = True,
         **kwargs,
     ):
         """normalize=False 可跳过「归一化转码」。
+        stage=False 可跳过「把素材复制进草稿目录」。
 
         ⚠️ 归一化会把视频压成 1920x1080@30 横屏加黑边，对 4K 竖屏 / HEVC 素材是破坏性的，
         高清直拍流程必须传 normalize=False（HEVC、非 yuv420p 素材会触发转码）。
+
+        ⚠️ stage=False 时草稿引用外部原始路径。剪映的「代理」是按
+        `md5(素材绝对路径)` 命名的，只有引用原始路径才能命中已有代理；
+        代价是原片被移动/删除后草稿失效。
         """
         if not os.path.exists(media_path):
             print(f"❌ Media Missing: {media_path}")
@@ -51,7 +57,8 @@ class MediaOpsMixin:
                 ext = os.path.splitext(media_path)[1].lower()
 
         # 复制进草稿目录，使草稿自包含，规避 macOS 沙盒拦截及 Windows 5.9+ 外部素材丢失问题
-        media_path = self._stage_local_asset(media_path)
+        if stage:
+            media_path = self._stage_local_asset(media_path)
 
         if ext in [".mp3", ".wav", ".aac", ".flac", ".m4a", ".ogg"]:
             return self.add_audio_safe(media_path, start_time, duration, track_name or "AudioTrack")
