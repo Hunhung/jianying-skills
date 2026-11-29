@@ -132,7 +132,7 @@ playwright install chromium
 
 Skill 默认会自动探测您的剪映安装位置，如果探测失败，请在使用时直接告诉 AI：
 
-- **Windows**: `C:\Users\Administrator\AppData\Local\JianyingPro\User Data\Projects\com.lveditor.draft`
+- **Windows**: `%LOCALAPPDATA%\JianyingPro\User Data\Projects\com.lveditor.draft`
 - **macOS**: `/Users/你的用户名/Movies/JianyingPro/User Data/Projects/com.lveditor.draft`
 
 > "我的剪映草稿目录在 D:\JianyingPro\..."

@@ -1,7 +1,43 @@
 import os
 import json
 import uuid
+import glob
 import pyJianYingDraft as draft
+
+
+def _find_adjust_resource_path() -> str:
+    """定位剪映「调节」资源包目录（DefaultAdjustBundle/combine_adjust）。
+
+    跨机器、跨版本探测，不要写死盘符和版本号：
+      1. 环境变量 `JY_JIANYING_RES_ROOT` 指向剪映安装根目录（最高优先级）
+      2. 常见安装位置 + 版本号通配（Program Files / LOCALAPPDATA/Apps）
+    找不到返回 ""，草稿里 path 留空，剪映会回落到内置资源，不会报错。
+    """
+    def _norm(p):
+        return p.replace("\\", "/")
+
+    env_root = os.getenv("JY_JIANYING_RES_ROOT", "").strip()
+    if env_root:
+        cand = os.path.join(env_root, "Resources", "DefaultAdjustBundle", "combine_adjust")
+        if os.path.isdir(cand):
+            return _norm(cand)
+
+    roots = []
+    for drive in ("C:", "D:", "E:", "F:", "G:"):
+        roots.append(os.path.join(drive + os.sep, "Program Files", "JianyingPro"))
+        roots.append(os.path.join(drive + os.sep, "Program Files (x86)", "JianyingPro"))
+        roots.append(os.path.join(drive + os.sep, "JianyingPro"))
+    local_appdata = os.environ.get("LOCALAPPDATA")
+    if local_appdata:
+        roots.append(os.path.join(local_appdata, "JianyingPro", "Apps"))
+
+    for root in roots:
+        pattern = os.path.join(root, "*", "Resources", "DefaultAdjustBundle", "combine_adjust")
+        for hit in sorted(glob.glob(pattern), reverse=True):
+            if os.path.isdir(hit):
+                return _norm(hit)
+    return ""
+
 
 class MockVideoMaterial(draft.VideoMaterial):
     def __init__(self, material_id, duration, name, path):
@@ -57,7 +93,7 @@ class MockingOpsMixin:
             all_effects = materials.setdefault("effects", [])
 
             PROP_MAP = {"KFTypeBrightness": "brightness", "KFTypeContrast": "contrast", "KFTypeSaturation": "saturation"}
-            jy_res_path = "C:/Program Files/JianyingPro/5.9.0.11632/Resources/DefaultAdjustBundle/combine_adjust"
+            jy_res_path = _find_adjust_resource_path()
 
             for track in data.get("tracks", []):
                 for seg in track.get("segments", []):

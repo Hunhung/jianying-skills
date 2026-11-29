@@ -99,12 +99,14 @@ class Exporter:
                         except: continue
         except: pass
 
-        # 2. 常用路径兜底
+        # 2. 常用路径兜底（按当前用户的环境变量拼，不写死用户名）
         user_profile = os.environ.get('USERPROFILE')
-        paths = [
-            os.path.join(user_profile, r"AppData\Local\JianyingPro\Apps\JianyingPro.exe"),
-            r"C:\Users\Administrator\AppData\Local\JianyingPro\Apps\JianyingPro.exe"
-        ]
+        local_appdata = os.environ.get('LOCALAPPDATA')
+        paths = []
+        if local_appdata:
+            paths.append(os.path.join(local_appdata, "JianyingPro", "Apps", "JianyingPro.exe"))
+        if user_profile:
+            paths.append(os.path.join(user_profile, r"AppData\Local\JianyingPro\Apps\JianyingPro.exe"))
         for p in paths:
             if os.path.exists(p): return p
             

@@ -27,6 +27,7 @@ def get_default_drafts_root() -> str:
         return os.path.abspath(os.path.expanduser(CONFIG.projects_root_override))
 
     candidates = []
+    fallback = ""  # 所有候选都不存在时的兜底；macOS 分支不设置它，这里先给默认值防 NameError
 
     if _sys.platform == "darwin":
         # ---- macOS ----
@@ -107,11 +108,9 @@ def get_default_drafts_root() -> str:
                 )
             )
 
+        # 兜底用当前用户目录拼，不写死 Administrator（换电脑/换账户仍然有效）
         fallback = os.path.join(
-            "C:",
-            os.sep,
-            "Users",
-            "Administrator",
+            os.path.expanduser("~"),
             "AppData",
             "Local",
             "JianyingPro",
